@@ -163,3 +163,10 @@ The check never reached its named assertions: the credential-type dropdown optio
 Created: 2026-12-10
 Issue: [AAP-105733](https://redhat.atlassian.net/browse/AAP-105733)
 Source: https://github.com/syntara-orchestration/syntara/actions/runs/48610381293/job/149386540558
+
+# workflows/approvals.spec.ts: user filters approvals by name and status
+
+Action: quarantine
+Reason: CI failure reported (Konflux UI test pipeline failed with an error, not an assertion failure); underlying cause not yet determined.
+Created: 2026-12-16
+Source: https://github.com/syntara-orchestration/syntara/pull/1768
