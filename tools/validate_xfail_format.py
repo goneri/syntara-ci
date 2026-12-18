@@ -39,17 +39,21 @@ once from the GitHub trees API (a constant URL), and rule-file headings are
 only ever used as lookup keys into that allow-list — content URLs come from
 the API response, never from the rule files:
 
-* playwright: the spec must exist under ``frontend/packages/syntara-ui/e2e/``;
-  each describe segment must appear as a ``describe(...)`` title in the spec
-  source, and the test name as a ``test(...)`` title.
-* backend: the test file must exist under ``backend/``, every ``Class``
-  segment as a ``class`` definition, and the test name as a ``def test_*``
-  function.
+* playwright: the spec must exist under ``frontend/packages/syntara-ui/e2e/``
+  and must contain a ``test(...)`` with the rule's title, nested inside
+  describe blocks matching the rule's describe chain (the chain must be an
+  exact match, or a trailing part of the test's actual chain — a heading may
+  drop leading describes). Matching a describe and a test that live in
+  different blocks is not accepted.
+* backend: the test file must exist under ``backend/`` and be parseable;
+  the node-id's classes must nest into each other and the test function
+  must be defined inside the innermost class (verified with ``ast``).
 
 A rule that matches no existing test is dead weight: it silently never
 applies, so the test keeps hard-failing.
 """
 
+import ast
 import datetime
 import json
 import os
@@ -83,8 +87,11 @@ SOURCE_RE = re.compile(r"^(?:\[[^\]]+\]\(https?://\S+\)|https?://\S+)$")
 PLAYWRIGHT_SPEC_RE = re.compile(r"^[\w./-]+\.(spec|test)\.(ts|js)$")
 BACKEND_NODE_RE = re.compile(r"^[\w./-]+\.py::\w+(?:::\w+)*$")
 
-TEST_TITLE_RE = r"test(?:\.(?:skip|fail|only|fixme|slow))?\(\s*"
-DESCRIBE_TITLE_RE = r"(?:test\.)?describe(?:\.\w+)?\(\s*"
+DESCRIBE_CALL_RE = re.compile(r"(?:test\.)?describe(?:\.\w+)?\(\s*(['\"`])")
+TEST_CALL_RE = re.compile(
+    r"\btest(?:\.(?:skip|fail|only|fixme|slow))?\(\s*(['\"`])"
+)
+ARROW_BODY_RE = re.compile(r"=>\s*\{")
 
 
 def is_valid_date(value):
@@ -243,16 +250,122 @@ def make_url_fetcher():
 # -- verification against the syntara repo (devel branch) ---------------------
 
 
-def title_in_source(prefix_re, title, source):
-    """True when ``title`` appears as the first string arg after ``prefix_re``.
+def blank_code(source):
+    """Blank out comments and string contents, preserving offsets.
 
-    Playwright titles are quoted with ', " or ` — accept all three.
+    Structural scans (call sites, brace matching) run on the result; string
+    *titles* are read from the original source at the same offsets.
     """
-    for quote in ("'", '"', "`"):
-        pattern = prefix_re + quote + re.escape(title) + quote
-        if re.search(pattern, source):
-            return True
-    return False
+    out = list(source)
+    i, n = 0, len(source)
+    while i < n:
+        c = source[i]
+        if c in "'\"`":
+            i += 1
+            while i < n:
+                ch = source[i]
+                if ch == "\\":
+                    out[i] = " "
+                    if i + 1 < n and source[i + 1] != "\n":
+                        out[i + 1] = " "
+                    i += 2
+                    continue
+                if ch == c:
+                    i += 1
+                    break
+                if ch != "\n":
+                    out[i] = " "
+                i += 1
+            continue
+        if source.startswith("//", i):
+            while i < n and source[i] != "\n":
+                out[i] = " "
+                i += 1
+            continue
+        if source.startswith("/*", i):
+            end = source.find("*/", i + 2)
+            end = n if end == -1 else end + 2
+            for k in range(i, end):
+                if source[k] != "\n":
+                    out[k] = " "
+            i = end
+            continue
+        i += 1
+    return "".join(out)
+
+
+def read_string_literal(source, quote_pos):
+    """Read the string literal starting at ``source[quote_pos]`` -> (text, end)."""
+    quote = source[quote_pos]
+    out = []
+    i = quote_pos + 1
+    n = len(source)
+    while i < n:
+        c = source[i]
+        if c == "\\" and i + 1 < n:
+            out.append(source[i : i + 2])
+            i += 2
+            continue
+        if c == quote:
+            return "".join(out), i + 1
+        out.append(c)
+        i += 1
+    return "".join(out), n
+
+
+def match_brace(blank, open_pos):
+    """Index of the brace closing ``blank[open_pos]`` (assumed ``{``)."""
+    depth = 0
+    for i in range(open_pos, len(blank)):
+        if blank[i] == "{":
+            depth += 1
+        elif blank[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+    return len(blank) - 1
+
+
+def parse_playwright_titles(source):
+    """Return [(test_title, [describe, ...])] for every test in the spec.
+
+    The describe chain is the real nesting: describes whose callback body
+    braces contain the test call, outermost first. A heading may legitimately
+    drop leading describes, so matching later accepts a chain suffix.
+    """
+    blank = blank_code(source)
+    call_starts = sorted(
+        [m.start() for m in DESCRIBE_CALL_RE.finditer(blank)]
+        + [m.start() for m in TEST_CALL_RE.finditer(blank)]
+    )
+
+    describes = []  # (title, body_open, body_close)
+    for m in DESCRIBE_CALL_RE.finditer(blank):
+        title, title_end = read_string_literal(source, m.end() - 1)
+        # the body's opening brace must come before the next call site,
+        # otherwise this match belonged to a nested call
+        window_end = next(
+            (p for p in call_starts if p > m.start()), len(blank)
+        )
+        window = blank[title_end:window_end]
+        arrow = ARROW_BODY_RE.search(window)
+        if arrow:
+            body_open = title_end + arrow.end() - 1
+        else:
+            fallback = window.find("{")
+            if fallback == -1:
+                continue  # describe without a body we can locate
+            body_open = title_end + fallback
+        describes.append((title, body_open, match_brace(blank, body_open)))
+    describes.sort(key=lambda d: d[1])
+
+    tests = []
+    for m in TEST_CALL_RE.finditer(blank):
+        title, _end = read_string_literal(source, m.end() - 1)
+        pos = m.start()
+        chain = [d[0] for d in describes if d[1] < pos < d[2]]
+        tests.append((title, chain))
+    return tests
 
 
 def verify_playwright(heading, errors, where, devel, fetch):
@@ -273,17 +386,25 @@ def verify_playwright(heading, errors, where, devel, fetch):
         return
     segments = [s.strip() for s in title.split(" > ")]
     *describes, test_name = segments
-    for describe in describes:
-        if not title_in_source(DESCRIBE_TITLE_RE, describe, source):
-            errors.append(
-                f"{where}: describe block {describe!r} not found in '{spec}' "
-                "(syntara devel)"
-            )
-    if not title_in_source(TEST_TITLE_RE, test_name, source):
+
+    tests = parse_playwright_titles(source)
+    matches = [chain for name, chain in tests if name == test_name]
+    if not matches:
         errors.append(
             f"{where}: test {test_name!r} not found in '{spec}' "
             "(syntara devel)"
         )
+        return
+    for chain in matches:
+        # exact nesting, or the rule dropped leading describes
+        if chain == describes or chain[len(chain) - len(describes):] == describes:
+            return
+    actual = list(dict.fromkeys(" > ".join(chain) for chain in matches))
+    errors.append(
+        f"{where}: test {test_name!r} exists in '{spec}' but not under "
+        f"describe path {' > '.join(describes)!r} (syntara devel); actual "
+        f"path(s): {'; '.join(repr(a) for a in actual)}"
+    )
 
 
 def verify_backend(heading, errors, where, devel, fetch):
@@ -300,18 +421,40 @@ def verify_backend(heading, errors, where, devel, fetch):
     if source is None:
         errors.append(f"{where}: could not fetch '{path}' from syntara devel")
         return
-    *classes, test_name = ids
-    for cls in classes:
-        if not re.search(rf"\bclass\s+{re.escape(cls)}\b", source):
+    try:
+        module = ast.parse(source)
+    except SyntaxError:
+        errors.append(f"{where}: could not parse '{path}' (syntara devel)")
+        return
+    scope = module
+    # walk the node-id's classes, each nested in the previous one
+    for cls in ids[:-1]:
+        children = [
+            node
+            for node in scope.body
+            if isinstance(node, ast.ClassDef) and node.name == cls
+        ]
+        if len(children) != 1:
             errors.append(
-                f"{where}: class {cls!r} not found in '{path}' (syntara devel)"
+                f"{where}: class {cls!r} not found in the enclosing scope "
+                f"of '{path}' (syntara devel)"
             )
-    if not re.search(rf"\bdef\s+{re.escape(test_name)}\s*\(", source):
+            return
+        scope = children[0]
+    test_name = ids[-1]
+    funcs = [
+        node
+        for node in scope.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name == test_name
+    ]
+    if not funcs:
+        scope_name = "module" if scope is module else repr(ids[-2])
         errors.append(
-            f"{where}: test function {test_name!r} not found in '{path}' "
-            "(syntara devel)"
+            f"{where}: test function {test_name!r} not found in {scope_name} "
+            f"of '{path}' (syntara devel)"
         )
-    # sanity: pytest test functions must start with 'test'
+        return
     if not test_name.startswith("test"):
         errors.append(
             f"{where}: '{test_name}' is not a test function name (expected "

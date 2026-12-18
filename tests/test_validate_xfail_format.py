@@ -123,6 +123,7 @@ def test_body_bad_issue_and_source():
 
 PW_SPEC = """import { test } from './fixtures'
 
+// a comment with a { brace } that must not confuse the parser
 test.describe('Approval Flow', () => {
   test('user searches, views, and deletes a workflow', async ({ app }) => {})
 })
@@ -130,10 +131,15 @@ test.describe('Approval Flow', () => {
 test.describe.serial('Retry from failure', () => {
   test.skip('legacy test', async ({ app }) => {})
 })
+
+test('top level test', async ({ app }) => {})
 """
 
 PY_TEST = """class TestParallelBranches:
     def test_three_parallel_branches_all_complete(self):
+        pass
+
+    def helper(self):
         pass
 
 
@@ -222,18 +228,48 @@ def test_verify_playwright_missing_spec():
     assert "not found in syntara devel" in errors[0]
 
 
-def test_verify_playwright_missing_test_and_describe():
+def test_verify_playwright_wrong_describe_path_rejected():
+    """A describe and a test from different blocks must not satisfy a rule."""
     errors = []
     spec_path = "frontend/packages/syntara-ui/e2e/workflows.spec.ts"
     verify_playwright(
-        "workflows.spec.ts: No Such Describe > no such test",
+        "workflows.spec.ts: Retry from failure > user searches, views, and deletes a workflow",
         errors,
         "playwright.md:1",
         make_devel([spec_path]),
         make_fetcher({RAW + spec_path: PW_SPEC}),
     )
-    assert any("describe block" in e for e in errors)
-    assert any("test" in e and "not found" in e for e in errors)
+    assert len(errors) == 1
+    assert "not under describe path" in errors[0]
+    assert "Approval Flow" in errors[0]  # the actual chain is reported
+
+
+def test_verify_playwright_dropped_leading_describe_accepted():
+    """A heading may drop leading describes (trailing-segment match)."""
+    errors = []
+    spec_path = "frontend/packages/syntara-ui/e2e/workflows.spec.ts"
+    verify_playwright(
+        "workflows.spec.ts: user searches, views, and deletes a workflow",
+        errors,
+        "playwright.md:1",
+        make_devel([spec_path]),
+        make_fetcher({RAW + spec_path: PW_SPEC}),
+    )
+    assert errors == []
+
+
+def test_verify_playwright_missing_test():
+    errors = []
+    spec_path = "frontend/packages/syntara-ui/e2e/workflows.spec.ts"
+    verify_playwright(
+        "workflows.spec.ts: Approval Flow > no such test",
+        errors,
+        "playwright.md:1",
+        make_devel([spec_path]),
+        make_fetcher({RAW + spec_path: PW_SPEC}),
+    )
+    assert len(errors) == 1
+    assert "not found in" in errors[0]
 
 
 def test_verify_backend_ok():
@@ -259,20 +295,50 @@ def test_verify_backend_ok():
     assert errors == []
 
 
-def test_verify_backend_missing_file_and_defs():
+def test_verify_backend_class_scope_enforced():
+    """A test function outside the named class must not satisfy the node-id."""
+    errors = []
+    test_path = "backend/tests/e2e/workflows/test_foo.py"
+    devel = make_devel([test_path])
+    fetcher = make_fetcher({RAW + test_path: PY_TEST})
+    verify_backend(
+        "tests/e2e/workflows/test_foo.py::TestParallelBranches::"
+        "test_basic_prompt_completion",
+        errors,
+        "backend.md:1",
+        devel,
+        fetcher,
+    )
+    assert len(errors) == 1
+    assert "not found in 'TestParallelBranches'" in errors[0]
+
+
+def test_verify_backend_unknown_class():
     errors = []
     test_path = "backend/tests/e2e/workflows/test_foo.py"
     verify_backend(
-        "tests/e2e/workflows/test_foo.py::NoClass::no_test_here",
+        "tests/e2e/workflows/test_foo.py::NoClass::test_basic_prompt_completion",
         errors,
         "backend.md:1",
         make_devel([test_path]),
         make_fetcher({RAW + test_path: PY_TEST}),
     )
-    assert len(errors) == 3
-    assert any("class" in e for e in errors)
-    assert any("test function" in e for e in errors)
-    assert any("not a test function name" in e for e in errors)
+    assert len(errors) == 1
+    assert "class 'NoClass' not found" in errors[0]
+
+
+def test_verify_backend_not_a_test_function():
+    errors = []
+    test_path = "backend/tests/e2e/workflows/test_foo.py"
+    verify_backend(
+        "tests/e2e/workflows/test_foo.py::TestParallelBranches::helper",
+        errors,
+        "backend.md:1",
+        make_devel([test_path]),
+        make_fetcher({RAW + test_path: PY_TEST}),
+    )
+    assert len(errors) == 1
+    assert "not a test function name" in errors[0]
 
 
 def test_validate_file_with_verification(tmp_path):
