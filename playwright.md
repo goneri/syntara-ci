@@ -63,7 +63,7 @@ Source: https://github.com/syntara-orchestration/syntara/actions/runs/3577473718
 Action: quarantine
 Reason: Modified click timed out waiting for the new page.
 Created: 2026-12-09
-Issue: [AAP-105522](https://redhat.atlassian.net/browse/AAP-105522)
+Issue: AAP-105522
 Source: https://app.currents.dev/run/bfaff6bd4f561401
 
 # identity-provider-cancel-navigation.spec.ts: Add OIDC provider Cancel navigation > modified click opens authentication in a new tab and preserves the form
@@ -71,7 +71,7 @@ Source: https://app.currents.dev/run/bfaff6bd4f561401
 Action: quarantine
 Reason: Modified click timed out waiting for the authentication page.
 Created: 2026-12-09
-Issue: [AAP-105522](https://redhat.atlassian.net/browse/AAP-105522)
+Issue: AAP-105522
 Source: https://app.currents.dev/run/dcf609080b3a1d4
 
 # pagination.spec.ts: Pagination Navigation — Workflows > next/previous page buttons navigate between pages
@@ -79,7 +79,7 @@ Source: https://app.currents.dev/run/dcf609080b3a1d4
 Action: quarantine
 Reason: Setup failed because no workflows were available.
 Created: 2026-12-09
-Issue: [AAP-105523](https://redhat.atlassian.net/browse/AAP-105523)
+Issue: AAP-105523
 Source: https://app.currents.dev/run/7b39a701abd8c6db
 
 # pagination.spec.ts: Pagination Footer — Integrations > pagination footer is visible
@@ -87,7 +87,7 @@ Source: https://app.currents.dev/run/7b39a701abd8c6db
 Action: quarantine
 Reason: Integration seeding returned a retryable HTTP 500.
 Created: 2026-12-09
-Issue: [AAP-105525](https://redhat.atlassian.net/browse/AAP-105525)
+Issue: AAP-105525
 Source: https://app.currents.dev/run/7b39a701abd8c6db
 
 # pagination.spec.ts: Pagination Footer — Integrations > per-page dropdown shows page size options
@@ -95,7 +95,7 @@ Source: https://app.currents.dev/run/7b39a701abd8c6db
 Action: quarantine
 beforeEach failed: the Integrations page heading never appeared within its 10s budget — the browser session issued no GET /api/v1/integrations at all, so the route did not render rather than the API erroring (sibling AAP-105525 is the seeding failure). The Users Tab equivalent of this test passed in the same run.
 Created: 2026-12-10
-Issue: [AAP-105726](https://redhat.atlassian.net/browse/AAP-105726)
+Issue: AAP-105726
 Source: https://github.com/syntara-orchestration/syntara/actions/runs/48593509598/job/149325657380
 
 # task-agent-structured-output.spec.ts: Task Agent Structured Output > empty schema is valid (optional field)
@@ -103,7 +103,7 @@ Source: https://github.com/syntara-orchestration/syntara/actions/runs/4859350959
 Action: quarantine
 Reason: Setup could not determine the builder project.
 Created: 2026-12-09
-Issue: [AAP-105524](https://redhat.atlassian.net/browse/AAP-105524)
+Issue: AAP-105524
 Source: https://app.currents.dev/run/7b39a701abd8c6db
 
 # workflows/retry-from-failure-live.spec.ts: Retry from failure — real backend > retry override changes the failed run only and the real retry reuses upstream output @pr-check
@@ -111,7 +111,7 @@ Source: https://app.currents.dev/run/7b39a701abd8c6db
 Action: quarantine
 Reason: Retried execution remained running past the 90-second wait.
 Created: 2026-12-09
-Issue: [AAP-105527](https://redhat.atlassian.net/browse/AAP-105527)
+Issue: AAP-105527
 Source: https://app.currents.dev/run/5923dc474e249535
 
 # workflows/retry-from-failure-live.spec.ts: Retry from failure — real backend > real failed run shows the backend retry plan and cancel preserves the source run
@@ -119,35 +119,35 @@ Source: https://app.currents.dev/run/5923dc474e249535
 Action: quarantine
 Reason: CI failure reported; underlying cause not yet determined.
 Created: 2026-12-09
-Issue: [AAP-105565](https://redhat.atlassian.net/browse/AAP-105565)
+Issue: AAP-105565
 
 # group-membership.spec.ts: User Detail — Group Membership > add to group button is available on user groups tab
 
 Action: quarantine
 Reason: CI failure reported; underlying cause not yet determined.
 Created: 2026-12-09
-Issue: [AAP-105566](https://redhat.atlassian.net/browse/AAP-105566)
+Issue: AAP-105566
 
 # workflows/approvals.spec.ts: Approval Workflow Operations > user selects all filtered approvals using the header checkbox
 
 Action: quarantine
 Reason: CI failure reported; underlying cause not yet determined.
 Created: 2026-12-09
-Issue: [AAP-105567](https://redhat.atlassian.net/browse/AAP-105567)
+Issue: AAP-105567
 
 # workflows/retry-from-failure-live.spec.ts: Retry from failure — real backend > canvas selection does not narrow real failed points
 
 Action: quarantine
 Reason: CI failure reported; underlying cause not yet determined.
 Created: 2026-12-10
-Issue: [AAP-105702](https://redhat.atlassian.net/browse/AAP-105702)
+Issue: AAP-105702
 
 # credential-dynamic-forms.spec.ts: Dynamic Credential Form Rendering > HTTP Basic Auth: validation shows errors for required fields
 
 Action: quarantine
 The check never reached its named assertions: the credential-type dropdown option matching /^HTTP Basic Auth/ never became clickable and the test burned its full 120s budget in the selector helper. Both siblings using the same dropdown and locator passed in the same run.
 Created: 2026-12-10
-Issue: [AAP-105733](https://redhat.atlassian.net/browse/AAP-105733)
+Issue: AAP-105733
 Source: https://github.com/syntara-orchestration/syntara/actions/runs/48610381293/job/149386540558
 
 # workflows.spec.ts: user searches, views, and deletes a workflow
@@ -155,7 +155,7 @@ Source: https://github.com/syntara-orchestration/syntara/actions/runs/4861038129
 Action: quarantine
 The 6-char name-filter suffix can look like scientific notation (e.g. 7e4986), which TanStack Router parses as a number, so the filter matches no rows. Workaround in progress in syntara#1801 (filter by the full generated workflow name).
 Created: 2026-12-18
-Issue: [AAP-106630](https://redhat.atlassian.net/browse/AAP-106630)
+Issue: AAP-106630
 Source: https://github.com/syntara-orchestration/syntara/actions/runs/50317368596/job/155216498245
 
 # workflows/approvals.spec.ts: user filters approvals by name and status
@@ -163,4 +163,5 @@ Source: https://github.com/syntara-orchestration/syntara/actions/runs/5031736859
 Action: quarantine
 Reason: CI failure reported (Konflux UI test pipeline failed with an error, not an assertion failure); underlying cause not yet determined.
 Created: 2026-12-16
+Issue: AAP-106654
 Source: https://github.com/syntara-orchestration/syntara/pull/1768

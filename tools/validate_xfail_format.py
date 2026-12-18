@@ -27,8 +27,9 @@ Field rules:
 
 * ``Action:`` required, exactly once, must be ``quarantine``.
 * ``Created:`` required, exactly once, ``YYYY-MM-DD`` (a real date).
-* ``Issue:`` optional but strongly encouraged; when present, exactly once,
-  a Jira key (``AAP-123`` or ``ANSTRAT-123``), bare or as a Markdown link.
+* ``Issue:`` required, exactly once, a bare Jira key (``AAP-123`` or
+  ``ANSTRAT-123`` — not a Markdown link) tracking the bug under the
+  CI Stability epic (AAP-83887).
 * ``Reason:`` optional free text.
 * ``Source:`` optional URL (bare or Markdown link).
 * Any other line is free text (reason prose) and is not validated.
@@ -82,7 +83,7 @@ E2E_PREFIX = "frontend/packages/syntara-ui/e2e/"
 BACKEND_PREFIX = "backend/"
 
 JIRA_KEY = r"(?:AAP|ANSTRAT)-\d+"
-ISSUE_RE = re.compile(rf"^(?:\[{JIRA_KEY}\]\(https?://\S+\)|{JIRA_KEY})$")
+ISSUE_RE = re.compile(rf"^{JIRA_KEY}$")
 SOURCE_RE = re.compile(r"^(?:\[[^\]]+\]\(https?://\S+\)|https?://\S+)$")
 PLAYWRIGHT_SPEC_RE = re.compile(r"^[\w./-]+\.(spec|test)\.(ts|js)$")
 BACKEND_NODE_RE = re.compile(r"^[\w./-]+\.py::\w+(?:::\w+)*$")
@@ -109,7 +110,7 @@ def is_valid_date(value):
 FIELDS = {
     "Action": (True, lambda v: v == "quarantine"),
     "Created": (True, is_valid_date),
-    "Issue": (False, lambda v: bool(ISSUE_RE.match(v))),
+    "Issue": (True, lambda v: bool(ISSUE_RE.match(v))),
     "Reason": (False, lambda v: True),
     "Source": (False, lambda v: bool(SOURCE_RE.match(v))),
 }

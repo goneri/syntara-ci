@@ -76,7 +76,8 @@ def test_valid_body():
     assert errors == []
 
 
-def test_body_markdown_link_issue():
+def test_body_markdown_link_issue_rejected():
+    """The Issue field must be a bare Jira key, not a Markdown link."""
     errors = []
     validate_body(
         [(3, "Action", "quarantine"), (4, "Created", "2026-12-18"),
@@ -84,14 +85,14 @@ def test_body_markdown_link_issue():
         errors,
         "playwright.md:1",
     )
-    assert errors == []
+    assert any("invalid 'Issue'" in e for e in errors)
 
 
 def test_body_missing_required_fields():
     errors = []
     validate_body([(3, "Action", "quarantine")], errors, "playwright.md:1")
     assert any("missing required field 'Created'" in e for e in errors)
-    assert not any("missing required field 'Issue'" in e for e in errors)  # optional
+    assert any("missing required field 'Issue'" in e for e in errors)
 
 
 def test_body_bad_action_and_duplicate():
