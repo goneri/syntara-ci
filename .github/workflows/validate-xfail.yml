@@ -1,0 +1,55 @@
+name: Validate xfail rules format
+
+on:
+  pull_request:
+    paths:
+      - "playwright.md"
+      - "backend.md"
+      - "tools/validate_xfail_format.py"
+      - "tests/test_validate_xfail_format.py"
+      - ".github/workflows/validate-xfail.yml"
+  push:
+    branches: [main]
+    paths:
+      - "playwright.md"
+      - "backend.md"
+      - "tools/validate_xfail_format.py"
+      - "tests/test_validate_xfail_format.py"
+      - ".github/workflows/validate-xfail.yml"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Ref to validate: a branch, tag, or PR number (e.g. 49 checks out PR #49)"
+        required: false
+        default: ""
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve checkout ref
+        id: ref
+        run: |
+          ref="${{ github.event.inputs.ref }}"
+          if [ -n "$ref" ] && [[ "$ref" =~ ^[0-9]+$ ]]; then
+            ref="refs/pull/$ref/head"
+          fi
+          echo "ref=${ref:-${{ github.ref }}}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Validate xfail rule files
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python tools/validate_xfail_format.py --verify
+
+      - name: Run validator unit tests
+        run: |
+          pip install --only-binary :all: pytest==9.2.0
+          pytest tests/
