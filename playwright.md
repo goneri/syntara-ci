@@ -164,6 +164,14 @@ Created: 2026-12-10
 Issue: [AAP-105733](https://redhat.atlassian.net/browse/AAP-105733)
 Source: https://github.com/syntara-orchestration/syntara/actions/runs/48610381293/job/149386540558
 
+# workflows.spec.ts: user searches, views, and deletes a workflow
+
+Action: quarantine
+The 6-char name-filter suffix can look like scientific notation (e.g. 7e4986), which TanStack Router parses as a number, so the filter matches no rows. Workaround in progress in syntara#1801 (filter by the full generated workflow name).
+Created: 2026-12-18
+Issue: [AAP-106630](https://redhat.atlassian.net/browse/AAP-106630)
+Source: https://github.com/syntara-orchestration/syntara/actions/runs/50317368596/job/155216498245
+
 # workflows/approvals.spec.ts: user filters approvals by name and status
 
 Action: quarantine
