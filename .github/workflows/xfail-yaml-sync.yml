@@ -1,0 +1,49 @@
+name: Keep xfail YAML in sync with Markdown
+
+# Phase-0 guard for the Markdown -> YAML migration. The `.md` files remain the
+# source of truth; `playwright.yaml` / `backend.yaml` are generated from them by
+# tools/md_to_yaml.py. This job fails a PR whenever the committed YAML no longer
+# matches what the converter produces from the current `.md`, so the two
+# representations can never drift. If it fails, run `python tools/md_to_yaml.py`
+# locally and commit the regenerated YAML.
+
+on:
+  pull_request:
+    paths:
+      - "playwright.md"
+      - "backend.md"
+      - "playwright.yaml"
+      - "backend.yaml"
+      - "tools/md_to_yaml.py"
+      - ".github/workflows/xfail-yaml-sync.yml"
+  push:
+    branches: [main]
+    paths:
+      - "playwright.md"
+      - "backend.md"
+      - "playwright.yaml"
+      - "backend.yaml"
+      - "tools/md_to_yaml.py"
+      - ".github/workflows/xfail-yaml-sync.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install --only-binary :all: "pyyaml==6.0.2"
+
+      - name: Check YAML rule files are in sync with their .md sources
+        run: python tools/md_to_yaml.py --check
